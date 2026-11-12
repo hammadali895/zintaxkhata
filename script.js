@@ -51,6 +51,7 @@ let currentSlipId = null;
 let currentSaleReceiptId = null;
 let currentKhataCustomerId = null;
 let editingProductId = null;
+let editingTransactionId = null;
 
 
 /* ================= BASIC HELPERS ================= */
@@ -146,6 +147,59 @@ function clearLocalKhataData() {
     businessSettings = { ...DEFAULT_BUSINESS_SETTINGS };
 }
 
+function customerNameKey(name) {
+    return String(name || "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function mergeDuplicateCustomers() {
+    const customerByName = new Map();
+    const customerIdMap = new Map();
+    const mergedCustomers = [];
+
+    customers.forEach(customer => {
+        const key = customerNameKey(customer.name);
+        const existing = key ? customerByName.get(key) : null;
+
+        if (!existing) {
+            mergedCustomers.push(customer);
+            if (key) customerByName.set(key, customer);
+            return;
+        }
+
+        customerIdMap.set(customer.id, existing.id);
+        for (const field of ["phone", "address"]) {
+            if (!existing[field] && customer[field]) {
+                existing[field] = customer[field];
+            }
+        }
+
+        const existingNotes = String(existing.notes || "").trim();
+        const duplicateNotes = String(customer.notes || "").trim();
+        if (
+            duplicateNotes &&
+            !existingNotes.split(/\r?\n/).includes(duplicateNotes)
+        ) {
+            existing.notes = existingNotes
+                ? `${existingNotes}\n${duplicateNotes}`
+                : duplicateNotes;
+        }
+    });
+
+    if (!customerIdMap.size) return false;
+
+    customers = mergedCustomers;
+    transactions = transactions.map(transaction => ({
+        ...transaction,
+        customerId: customerIdMap.get(transaction.customerId) || transaction.customerId
+    }));
+    sales = sales.map(sale => ({
+        ...sale,
+        customerId: customerIdMap.get(sale.customerId) || sale.customerId
+    }));
+
+    return true;
+}
+
 function applyAccountData(data) {
     for (const collection of Object.keys(STORAGE)) {
         if (collection === "settings" && data?.[collection] === undefined) {
@@ -161,6 +215,14 @@ function applyAccountData(data) {
     products = data.products;
     sales = data.sales;
     businessSettings = normalizeBusinessSettings(data.settings?.[0]);
+
+    return mergeDuplicateCustomers();
+}
+
+function saveMergedAccountData() {
+    saveData(STORAGE.customers, customers);
+    saveData(STORAGE.transactions, transactions);
+    saveData(STORAGE.sales, sales);
 }
 
 function showAuthScreen(message = "") {
@@ -174,11 +236,12 @@ function showAuthScreen(message = "") {
 }
 
 function finishSignIn(payload) {
-    applyAccountData(payload.data);
+    const mergedDuplicates = applyAccountData(payload.data);
     csrfToken = payload.csrfToken;
     localOnlyMode = false;
     isAuthenticated = true;
     apiReady = true;
+    if (mergedDuplicates) saveMergedAccountData();
     document.getElementById("accountUsername").textContent = payload.user.username;
     document.getElementById("authPassword").value = "";
     document.getElementById("authStatus").textContent = "";
@@ -198,9 +261,11 @@ function continueOffline() {
     transactions = loadData(OFFLINE_STORAGE.transactions);
     products = loadData(OFFLINE_STORAGE.products);
     sales = loadData(OFFLINE_STORAGE.sales);
+    const mergedDuplicates = mergeDuplicateCustomers();
     businessSettings = normalizeBusinessSettings(
         loadData(OFFLINE_STORAGE.settings)[0]
     );
+    if (mergedDuplicates) saveMergedAccountData();
     document.getElementById("accountUsername").textContent =
         "Offline mode • this device only";
     document.body.classList.add("authenticated");
@@ -302,7 +367,8 @@ async function refreshAccountDataFromServer() {
     try {
         await syncQueue;
         const response = await apiRequest("data");
-        applyAccountData(response.data);
+        const mergedDuplicates = applyAccountData(response.data);
+        if (mergedDuplicates) saveMergedAccountData();
         refreshAll();
     } catch (error) {
         if (error.status === 401) {
@@ -712,12 +778,28 @@ document.getElementById("customerForm")
 
         event.preventDefault();
 
+        const name = document.getElementById("customerName").value.trim();
+        const mergedDuplicates = mergeDuplicateCustomers();
+        if (mergedDuplicates) saveMergedAccountData();
+
+        const existingCustomer = customers.find(customer =>
+            customerNameKey(customer.name) === customerNameKey(name)
+        );
+
+        if (existingCustomer) {
+            closeModal("customerModal");
+            showToast(
+                `${existingCustomer.name} already has one khata. Add more Lena/Dena entries from Add Transaction.`
+            );
+            refreshAll();
+            return;
+        }
+
         const customer = {
 
             id: generateId("CUS"),
 
-            name:
-                document.getElementById("customerName").value.trim(),
+            name,
 
             phone:
                 document.getElementById("customerPhone").value.trim(),
@@ -1027,12 +1109,52 @@ function openTransactionModal() {
     fillCustomerSelect("transactionCustomer");
 
     document.getElementById("transactionForm").reset();
+    editingTransactionId = null;
+    document.querySelector("#transactionModal .modal-header h3").textContent =
+        "Add Khata Transaction";
+    document.querySelector("#transactionModal .modal-footer button[type='submit']")
+        .textContent = "Save Transaction";
 
     document.getElementById("transactionDate").value =
         todayISO();
 
     document.getElementById("transactionScreenshotPreview")
         .innerHTML = "";
+
+    openModal("transactionModal");
+}
+
+function editTransaction(id) {
+
+    const transaction = getTransaction(id);
+
+    if (!transaction) return;
+
+    fillCustomerSelect("transactionCustomer");
+    document.getElementById("transactionForm").reset();
+    editingTransactionId = id;
+
+    document.querySelector("#transactionModal .modal-header h3").textContent =
+        "Edit Khata Transaction";
+    document.querySelector("#transactionModal .modal-footer button[type='submit']")
+        .textContent = "Update Transaction";
+
+    document.getElementById("transactionCustomer").value =
+        transaction.customerId;
+    document.getElementById("transactionType").value =
+        transaction.type;
+    document.getElementById("transactionAmount").value =
+        transaction.amount;
+    document.getElementById("transactionDate").value =
+        transaction.date || todayISO();
+    document.getElementById("transactionProduct").value =
+        transaction.product || "";
+    document.getElementById("transactionNote").value =
+        transaction.note || "";
+    document.getElementById("transactionScreenshotPreview").innerHTML =
+        transaction.screenshot
+            ? `<img src="${transaction.screenshot}" class="preview-image" alt="Saved payment proof">`
+            : "";
 
     openModal("transactionModal");
 }
@@ -1119,43 +1241,52 @@ document.getElementById("transactionForm")
             document.getElementById("transactionType").value;
 
 
+        const existingTransaction = editingTransactionId
+            ? getTransaction(editingTransactionId)
+            : null;
         const transaction = {
-
-            id: generateId("TRX"),
-
-            slipNo:
-                generateSlipNumber(type),
-
+            ...(existingTransaction || {}),
+            id: existingTransaction?.id || generateId("TRX"),
+            slipNo: existingTransaction?.type === type
+                ? existingTransaction.slipNo
+                : generateSlipNumber(type),
             customerId,
-
             type,
-
             amount,
-
             date:
                 document.getElementById("transactionDate").value,
-
             product:
                 document.getElementById("transactionProduct").value.trim(),
-
             note:
                 document.getElementById("transactionNote").value.trim(),
-
-            screenshot,
-
-            createdAt:
-                new Date().toISOString()
-
+            screenshot: screenshot || existingTransaction?.screenshot || "",
+            createdAt: existingTransaction?.createdAt || new Date().toISOString()
         };
 
-
-        transactions.unshift(transaction);
+        if (existingTransaction) {
+            transactions = transactions.map(item =>
+                item.id === existingTransaction.id ? transaction : item
+            );
+        } else {
+            transactions.unshift(transaction);
+        }
 
         saveData(STORAGE.transactions, transactions);
 
         closeModal("transactionModal");
 
         refreshAll();
+
+        const wasEditing = Boolean(existingTransaction);
+        editingTransactionId = null;
+        if (wasEditing && document.getElementById("khataModal").classList.contains("show")) {
+            viewCustomerKhata(currentKhataCustomerId);
+        }
+
+        if (wasEditing) {
+            showToast("Transaction updated successfully");
+            return;
+        }
 
         showToast(
             `${type === "lena" ? "Lena" : "Dena"} saved successfully`
@@ -1220,6 +1351,10 @@ function renderTransactions() {
                     .toLowerCase()
                     .includes(search)
                 ||
+                (t.note || "")
+                    .toLowerCase()
+                    .includes(search)
+                ||
                 (t.slipNo || "")
                     .toLowerCase()
                     .includes(search)
@@ -1267,6 +1402,11 @@ function renderTransactions() {
 
                 <td>
                     ${escapeHTML(t.product || "-")}
+                    ${t.note
+                        ? `<small style="display:block;color:#94a3b8">
+                            ${escapeHTML(t.note)}
+                           </small>`
+                        : ""}
                 </td>
 
                 <td>
@@ -1313,6 +1453,12 @@ function renderTransactions() {
                             </button>
                             `
                             : ""}
+
+                        <button class="icon-btn blue"
+                                title="Edit Transaction"
+                                onclick="editTransaction('${t.id}')">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
 
                         <button class="icon-btn red"
                                 title="Delete"
@@ -1465,6 +1611,12 @@ function viewCustomerKhata(customerId) {
                         <td>
 
                             <div class="action-buttons">
+
+                                <button class="icon-btn blue"
+                                        title="Edit Transaction"
+                                        onclick="editTransaction('${t.id}')">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
 
                                 <button class="icon-btn blue"
                                         onclick="openTransactionSlip('${t.id}')">
@@ -1893,6 +2045,8 @@ function openProductModal(productId = null) {
         }
 
         document.getElementById("productName").value = product.name || "";
+        document.getElementById("productSerialNumber").value =
+            product.serialNumber || "";
         document.getElementById("productCategory").value = product.category || "";
         document.getElementById("purchasePrice").value = Number(product.purchasePrice) || 0;
         document.getElementById("salePrice").value = Number(product.salePrice) || 0;
@@ -1987,6 +2141,8 @@ document.getElementById("productForm")
         const product = {
             id: existingProduct ? existingProduct.id : generateId("PRO"),
             name: document.getElementById("productName").value.trim(),
+            serialNumber:
+                document.getElementById("productSerialNumber").value.trim(),
             category: document.getElementById("productCategory").value.trim(),
             purchasePrice: Number(document.getElementById("purchasePrice").value) || 0,
             salePrice: Number(document.getElementById("salePrice").value) || 0,
@@ -2035,6 +2191,9 @@ function renderProducts() {
 
         list = products.filter(product =>
             product.name.toLowerCase().includes(search) ||
+            (product.serialNumber || "")
+                .toLowerCase()
+                .includes(search) ||
             (product.category || "")
                 .toLowerCase()
                 .includes(search)
@@ -2046,7 +2205,7 @@ function renderProducts() {
 
         tbody.innerHTML = `
             <tr>
-                <td colspan="8" class="empty-state">
+                <td colspan="9" class="empty-state">
                     No products found
                 </td>
             </tr>
@@ -2097,6 +2256,8 @@ function renderProducts() {
                         ${escapeHTML(product.name)}
                     </strong>
                 </td>
+
+                <td>${escapeHTML(product.serialNumber || "-")}</td>
 
                 <td>
                     ${escapeHTML(product.category || "-")}
@@ -3243,6 +3404,240 @@ function resetReportDates() {
     renderReports();
 }
 
+function escapeXml(value) {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&apos;");
+}
+
+function excelColumnName(index) {
+    let name = "";
+    let value = index + 1;
+    while (value > 0) {
+        const remainder = (value - 1) % 26;
+        name = String.fromCharCode(65 + remainder) + name;
+        value = Math.floor((value - 1) / 26);
+    }
+    return name;
+}
+
+function excelWorksheetXml(rows) {
+    const worksheetRows = rows.map((row, rowIndex) => {
+        const cells = row.map((value, columnIndex) => {
+            const reference = `${excelColumnName(columnIndex)}${rowIndex + 1}`;
+            if (typeof value === "number" && Number.isFinite(value)) {
+                return `<c r="${reference}"><v>${value}</v></c>`;
+            }
+            return `<c r="${reference}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`;
+        }).join("");
+        return `<row r="${rowIndex + 1}">${cells}</row>`;
+    }).join("");
+
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${worksheetRows}</sheetData></worksheet>`;
+}
+
+function createExcelZip(files) {
+    const encoder = new TextEncoder();
+    const crcTable = new Uint32Array(256);
+    for (let index = 0; index < crcTable.length; index++) {
+        let value = index;
+        for (let bit = 0; bit < 8; bit++) {
+            value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+        }
+        crcTable[index] = value >>> 0;
+    }
+
+    const crc32 = bytes => {
+        let crc = 0xffffffff;
+        for (const byte of bytes) {
+            crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+    };
+    const entries = [];
+    let localOffset = 0;
+
+    for (const [fileName, content] of Object.entries(files)) {
+        const name = encoder.encode(fileName);
+        const data = encoder.encode(content);
+        const checksum = crc32(data);
+        const localHeader = new Uint8Array(30 + name.length);
+        const localView = new DataView(localHeader.buffer);
+        localView.setUint32(0, 0x04034b50, true);
+        localView.setUint16(4, 20, true);
+        localView.setUint32(14, checksum, true);
+        localView.setUint32(18, data.length, true);
+        localView.setUint32(22, data.length, true);
+        localView.setUint16(26, name.length, true);
+        localHeader.set(name, 30);
+
+        const centralHeader = new Uint8Array(46 + name.length);
+        const centralView = new DataView(centralHeader.buffer);
+        centralView.setUint32(0, 0x02014b50, true);
+        centralView.setUint16(4, 20, true);
+        centralView.setUint16(6, 20, true);
+        centralView.setUint32(16, checksum, true);
+        centralView.setUint32(20, data.length, true);
+        centralView.setUint32(24, data.length, true);
+        centralView.setUint16(28, name.length, true);
+        centralView.setUint32(42, localOffset, true);
+        centralHeader.set(name, 46);
+
+        entries.push({ localHeader, centralHeader, data });
+        localOffset += localHeader.length + data.length;
+    }
+
+    const centralSize = entries.reduce(
+        (size, entry) => size + entry.centralHeader.length,
+        0
+    );
+    const endRecord = new Uint8Array(22);
+    const endView = new DataView(endRecord.buffer);
+    endView.setUint32(0, 0x06054b50, true);
+    endView.setUint16(8, entries.length, true);
+    endView.setUint16(10, entries.length, true);
+    endView.setUint32(12, centralSize, true);
+    endView.setUint32(16, localOffset, true);
+
+    const parts = [];
+    for (const entry of entries) {
+        parts.push(entry.localHeader, entry.data);
+    }
+    for (const entry of entries) {
+        parts.push(entry.centralHeader);
+    }
+    parts.push(endRecord);
+
+    return new Blob(parts, {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    });
+}
+
+function downloadYearlyExcel() {
+    const yearInput = document.getElementById("annualExportYear");
+    const year = Number(yearInput.value);
+    if (!Number.isInteger(year) || year < 1900 || year > 9999) {
+        showToast("Enter a valid report year between 1900 and 9999.");
+        yearInput.focus();
+        return;
+    }
+
+    const yearPrefix = `${year}-`;
+    const yearTransactions = transactions
+        .filter(transaction => String(transaction.date || "").startsWith(yearPrefix))
+        .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+    const yearSales = sales
+        .filter(sale => String(sale.date || "").startsWith(yearPrefix))
+        .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+    const totalLena = yearTransactions.reduce(
+        (sum, transaction) =>
+            sum + (transaction.type === "lena" ? Number(transaction.amount || 0) : 0),
+        0
+    );
+    const totalDena = yearTransactions.reduce(
+        (sum, transaction) =>
+            sum + (transaction.type === "dena" ? Number(transaction.amount || 0) : 0),
+        0
+    );
+    const totalSales = yearSales.reduce(
+        (sum, sale) => sum + Number(sale.total || 0),
+        0
+    );
+    const totalCollected = yearSales.reduce(
+        (sum, sale) => sum + Number(sale.paid || 0),
+        0
+    );
+    const totalRemaining = yearSales.reduce(
+        (sum, sale) => sum + Number(sale.remaining || 0),
+        0
+    );
+    const rowsBySheet = {
+        Summary: [
+            ["Digital Khata - Annual Report"],
+            ["Business", businessSettings.businessName],
+            ["Year", year],
+            [],
+            ["Khata entries", yearTransactions.length],
+            ["Total Lena", totalLena],
+            ["Total Dena", totalDena],
+            ["Net balance (Lena - Dena)", totalLena - totalDena],
+            [],
+            ["Sales invoices", yearSales.length],
+            ["Total sales", totalSales],
+            ["Sales collected", totalCollected],
+            ["Sales remaining", totalRemaining]
+        ],
+        Khata: [
+            ["Date", "Customer", "Slip", "Type", "What for", "Note", "Amount"],
+            ...yearTransactions.map(transaction => [
+                transaction.date || "",
+                getCustomer(transaction.customerId)?.name || "Unknown",
+                transaction.slipNo || "",
+                transaction.type === "lena" ? "Lena" : "Dena",
+                transaction.product || "",
+                transaction.note || "",
+                Number(transaction.amount || 0)
+            ])
+        ],
+        Sales: [
+            ["Date", "Invoice", "Customer", "Total", "Paid", "Remaining"],
+            ...yearSales.map(sale => [
+                sale.date || "",
+                sale.invoice || "",
+                sale.customerId
+                    ? getCustomer(sale.customerId)?.name || "Unknown"
+                    : "Walk-in Customer",
+                Number(sale.total || 0),
+                Number(sale.paid || 0),
+                Number(sale.remaining || 0)
+            ])
+        ]
+    };
+
+    if (Object.values(rowsBySheet).some(rows => rows.length > 65536)) {
+        showToast("This year's records exceed Excel's 65,536-row worksheet limit.");
+        return;
+    }
+
+    const sheetNames = Object.keys(rowsBySheet);
+    const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheetNames.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`;
+    const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheetNames.map((name, index) => `<sheet name="${escapeXml(name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("")}</sheets></workbook>`;
+    const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheetNames.map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join("")}</Relationships>`;
+
+    const files = {
+        "[Content_Types].xml": contentTypes,
+        "_rels/.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+        "xl/workbook.xml": workbook,
+        "xl/_rels/workbook.xml.rels": workbookRels
+    };
+    sheetNames.forEach((name, index) => {
+        files[`xl/worksheets/sheet${index + 1}.xml`] =
+            excelWorksheetXml(rowsBySheet[name]);
+    });
+
+    try {
+        const blob = createExcelZip(files);
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `digital-khata-${year}.xlsx`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`Excel report for ${year} downloaded.`);
+    } catch (error) {
+        console.error("Could not create annual Excel report.", error);
+        showToast("Could not create the Excel file. Please try again.");
+    }
+}
+
 
 function renderReports() {
     const fromDate = document.getElementById("reportFromDate").value;
@@ -3364,6 +3759,7 @@ function renderReports() {
                 return `
                     <tr>
                         <td><strong>${escapeHTML(product.name || "-")}</strong></td>
+                        <td>${escapeHTML(product.serialNumber || "-")}</td>
                         <td>${escapeHTML(product.category || "-")}</td>
                         <td>${stock}</td>
                         <td>${formatMoney(product.purchasePrice)}</td>
@@ -3372,7 +3768,7 @@ function renderReports() {
                     </tr>
                 `;
             }).join("")
-        : `<tr><td colspan="6" class="empty-state">No products found</td></tr>`;
+        : `<tr><td colspan="7" class="empty-state">No products found</td></tr>`;
 }
 
 
@@ -3543,6 +3939,7 @@ function clearAllData() {
 ========================================================= */
 
 document.addEventListener("DOMContentLoaded", async function() {
+    document.getElementById("annualExportYear").value = new Date().getFullYear();
     if (window.location.protocol === "file:") {
         continueOffline();
         return;

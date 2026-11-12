@@ -8,7 +8,7 @@
     <link rel="stylesheet"
           href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
 
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
 </head>
 
 <body>
@@ -244,7 +244,7 @@
 
                 <div>
                     <h2>Customers / Parties</h2>
-                    <p>Manage customer and party accounts</p>
+                    <p>One khata per person, with total Lena and Dena</p>
                 </div>
 
                 <button class="primary-btn" onclick="openCustomerModal()">
@@ -272,8 +272,8 @@
                         <tr>
                             <th>Customer</th>
                             <th>Phone</th>
-                            <th>Lena</th>
-                            <th>Dena</th>
+                            <th>Total Lena</th>
+                            <th>Total Dena</th>
                             <th>Balance</th>
                             <th>Actions</th>
                         </tr>
@@ -391,6 +391,7 @@
                         <tr>
                             <th>Picture</th>
                             <th>Product</th>
+                            <th>Serial Number</th>
                             <th>Category</th>
                             <th>Purchase</th>
                             <th>Sale</th>
@@ -485,6 +486,22 @@
                 <p id="reportPeriodMessage" class="report-period-message">
                     Showing all available records
                 </p>
+                <div class="report-year-export">
+                    <div class="report-filter-field">
+                        <label for="annualExportYear">Excel report year</label>
+                        <input type="number"
+                               id="annualExportYear"
+                               min="1900"
+                               max="9999"
+                               step="1">
+                    </div>
+                    <button class="primary-btn"
+                            type="button"
+                            onclick="downloadYearlyExcel()">
+                        <i class="fa-solid fa-file-excel"></i>
+                        Download Yearly Excel
+                    </button>
+                </div>
             </div>
 
             <div class="stats-grid report-stats-grid">
@@ -621,6 +638,7 @@
                             <thead>
                                 <tr>
                                     <th>Product</th>
+                                    <th>Serial Number</th>
                                     <th>Category</th>
                                     <th>In Stock</th>
                                     <th>Cost / Unit</th>
@@ -703,7 +721,7 @@
         <div class="modal-header">
             <div>
                 <h3>Add Customer</h3>
-                <p>Customer / party information</p>
+                <p>One khata per person. Add Lena / Dena entries to that khata.</p>
             </div>
 
             <button class="close-btn" onclick="closeModal('customerModal')">
@@ -804,17 +822,18 @@
                 </div>
 
                 <div class="form-group">
-                    <label>Date *</label>
+                    <label>Date of Lena / Dena *</label>
                     <input type="date"
                            id="transactionDate"
                            required>
                 </div>
 
                 <div class="form-group full">
-                    <label>Product / Details</label>
+                    <label>What is this amount for? *</label>
                     <input type="text"
                            id="transactionProduct"
-                           placeholder="Product name or transaction details">
+                           placeholder="Reason or item for this amount"
+                           required>
                 </div>
 
                 <div class="form-group full">
@@ -883,6 +902,13 @@
                 <div class="form-group">
                     <label>Product Name *</label>
                     <input type="text" id="productName" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Serial Number</label>
+                    <input type="text"
+                           id="productSerialNumber"
+                           placeholder="Enter product serial number">
                 </div>
 
                 <div class="form-group">
@@ -1310,7 +1336,7 @@
 <div id="toast" class="toast"></div>
 
 
-<script src="script.js?v=3"></script>
+<script src="script.js?v=5"></script>
 
 </body>
 </html>

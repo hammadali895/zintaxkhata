@@ -7,6 +7,8 @@
 
 The app and API are served by the same local server. Account passwords are stored as salted hashes; khata records are kept in `data/khata.sqlite`. Keep the server running while using the app on your phone. If Windows Firewall prompts you, allow Node.js on your private network. Do not expose this development server directly to the public internet.
 
+Open **Reports**, choose a year, and select **Download Yearly Excel** to save an `.xlsx` workbook with annual summary, khata transactions, and sales sheets.
+
 To keep a database somewhere else, set `KHATA_DB_PATH` before starting the server.
 
 ## Deploy to Vercel with Supabase

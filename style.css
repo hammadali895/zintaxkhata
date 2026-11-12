@@ -755,6 +755,10 @@ tr:last-child td {
     display: flex;
 }
 
+#transactionModal {
+    z-index: 2101;
+}
+
 .modal-box {
     width: 100%;
     max-width: 650px;
@@ -1246,6 +1250,19 @@ form {
     font-size: 12px;
 }
 
+.report-year-export {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+
+.report-year-export .report-filter-field {
+    width: min(220px, 100%);
+}
+
 .report-period-message.error {
     color: var(--red);
 }
@@ -1338,7 +1355,7 @@ form {
 }
 
 .stock-report-table {
-    min-width: 720px;
+    min-width: 800px;
 }
 
 @media (max-width: 1100px) {
@@ -1462,6 +1479,15 @@ form {
     }
 
     .report-filters>.secondary-btn {
+        width: 100%;
+    }
+
+    .report-year-export {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .report-year-export .report-filter-field {
         width: 100%;
     }
 
