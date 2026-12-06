@@ -1530,8 +1530,15 @@ form {
 /* ================= PRINT ================= */
 
 @media print {
+    @page {
+        size: auto;
+        margin: 0;
+    }
 
     body {
+        width: 80mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
         background: white;
     }
 
@@ -1549,9 +1556,10 @@ form {
     #receiptContent,
     #saleReceiptContent {
         position: absolute;
-        left: 0;
+        left: 4mm;
         top: 0;
-        width: 100%;
+        width: 72mm;
+        max-width: 72mm;
     }
 
     .no-print {
@@ -1559,6 +1567,10 @@ form {
     }
 
     .receipt {
+        width: 72mm !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 3mm 0 !important;
         box-shadow: none;
         border: 0;
     }
@@ -1618,15 +1630,19 @@ form {
 }
 
 
-/* ================= A5 RECEIPT PRINT LAYOUT ================= */
+/* ================= 80MM RECEIPT PRINT LAYOUT ================= */
 @media print {
     @page {
-        size: A5 portrait;
-        margin: 10mm;
+        size: auto;
+        margin: 0;
     }
 
     html,
     body {
+        width: 80mm !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
         background: #fff !important;
         color: #000 !important;
     }
@@ -1643,8 +1659,10 @@ form {
 
     #receiptContent,
     #saleReceiptContent {
-        width: 128mm !important;
-        max-width: 128mm !important;
+        left: 4mm !important;
+        top: 0 !important;
+        width: 72mm !important;
+        max-width: 72mm !important;
         margin: 0 !important;
         padding: 0 !important;
         background: #fff !important;
@@ -1654,13 +1672,20 @@ form {
     #saleReceiptContent .receipt {
         width: 100% !important;
         max-width: none !important;
-        min-height: 190mm !important;
+        min-height: 0 !important;
         margin: 0 !important;
-        padding: 0 !important;
+        padding: 3mm 0 !important;
         box-shadow: none !important;
         background: #fff !important;
         color: #000 !important;
         font-weight: 600 !important;
+    }
+
+    #receiptContent .receipt-logo,
+    #saleReceiptContent .receipt-logo {
+        width: 16mm !important;
+        height: 16mm !important;
+        margin-bottom: 2mm !important;
     }
 
     #receiptContent .receipt-business h2,
@@ -1671,13 +1696,18 @@ form {
 
     #receiptContent .receipt-info,
     #saleReceiptContent .receipt-info {
-        grid-template-columns: 1fr 1fr !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 1mm !important;
+        margin-bottom: 3mm !important;
     }
 
     #receiptContent .receipt-info div,
     #saleReceiptContent .receipt-info div {
+        display: flex !important;
+        gap: 1mm !important;
         color: #000 !important;
-        font-size: 11px !important;
+        font-size: 8pt !important;
         font-weight: 600 !important;
     }
 
@@ -1685,6 +1715,8 @@ form {
     #saleReceiptContent .receipt-table {
         width: 100% !important;
         min-width: 0 !important;
+        margin: 2mm 0 3mm !important;
+        table-layout: fixed !important;
     }
 
     #receiptContent .receipt-table th,
@@ -1693,26 +1725,48 @@ form {
     #saleReceiptContent .receipt-table td {
         background: #fff !important;
         color: #000 !important;
-        font-size: 10.5px !important;
+        font-size: 7pt !important;
         font-weight: 700 !important;
-        padding: 4px 2px !important;
+        padding: 1.2mm 0.7mm !important;
         border-color: #333 !important;
+    }
+
+    #receiptContent .receipt-table img,
+    #saleReceiptContent .receipt-table img {
+        width: 7mm !important;
+        height: 7mm !important;
+        margin-right: 1mm !important;
     }
 
     #receiptContent .receipt-total,
     #saleReceiptContent .receipt-total {
-        width: 75% !important;
+        width: 100% !important;
+        margin: 3mm 0 0 !important;
     }
 
     #receiptContent .receipt-total div,
     #saleReceiptContent .receipt-total div {
         color: #000 !important;
-        font-size: 11px !important;
+        font-size: 8pt !important;
         font-weight: 700 !important;
+    }
+
+    #receiptContent .receipt-total .grand,
+    #saleReceiptContent .receipt-total .grand {
+        font-size: 9.5pt !important;
     }
 
     .receipt-buttons,
     .no-print {
         display: none !important;
+    }
+
+    thead {
+        display: table-header-group;
+    }
+
+    tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
     }
 }

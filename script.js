@@ -25,6 +25,7 @@ const OFFLINE_STORAGE = {
 const DEFAULT_BUSINESS_SETTINGS = {
     businessName: "Cottage House",
     ownerName: "Hammad Ali",
+    businessPhone: "",
     logoDataUrl: ""
 };
 const API_ENDPOINT = "/api";
@@ -507,6 +508,9 @@ function normalizeBusinessSettings(value) {
     const ownerName = typeof value.ownerName === "string"
         ? value.ownerName.trim().slice(0, 80)
         : "";
+    const businessPhone = typeof value.businessPhone === "string"
+        ? value.businessPhone.trim().slice(0, 32)
+        : "";
     const logoDataUrl = typeof value.logoDataUrl === "string" &&
         value.logoDataUrl.length <= 450000 &&
         /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value.logoDataUrl)
@@ -516,6 +520,7 @@ function normalizeBusinessSettings(value) {
     return {
         businessName: businessName || DEFAULT_BUSINESS_SETTINGS.businessName,
         ownerName,
+        businessPhone,
         logoDataUrl
     };
 }
@@ -528,6 +533,8 @@ function renderBusinessSettings() {
         businessSettings.businessName;
     document.getElementById("businessOwnerInput").value =
         businessSettings.ownerName;
+    document.getElementById("businessPhoneInput").value =
+        businessSettings.businessPhone;
     pendingBusinessLogo = null;
     renderBusinessLogoPreview(businessSettings.logoDataUrl);
     document.getElementById("businessSettingsStatus").textContent = "";
@@ -599,6 +606,7 @@ async function saveBusinessSettings(event) {
     const nextSettings = {
         businessName: document.getElementById("businessNameInput").value.trim(),
         ownerName: document.getElementById("businessOwnerInput").value.trim(),
+        businessPhone: document.getElementById("businessPhoneInput").value.trim(),
         logoDataUrl: pendingBusinessLogo === null
             ? businessSettings.logoDataUrl
             : pendingBusinessLogo
@@ -1691,6 +1699,9 @@ function openTransactionSlip(id) {
 
                 ${businessSettings.ownerName
                     ? `<p>Owner: ${escapeHTML(businessSettings.ownerName)}</p>`
+                    : ""}
+                ${businessSettings.businessPhone
+                    ? `<p>Business phone: ${escapeHTML(businessSettings.businessPhone)}</p>`
                     : ""}
 
             </div>
@@ -3069,6 +3080,9 @@ function openSaleReceipt(id) {
                 ${businessSettings.ownerName
                     ? `<p>Owner: ${escapeHTML(businessSettings.ownerName)}</p>`
                     : ""}
+                ${businessSettings.businessPhone
+                    ? `<p>Business phone: ${escapeHTML(businessSettings.businessPhone)}</p>`
+                    : ""}
 
             </div>
 
@@ -3213,29 +3227,29 @@ function printHTML(content, title) {
             <style>
                 * { box-sizing: border-box; }
                 @page {
-                    size: A5 portrait;
-                    margin: 10mm;
+                    size: auto;
+                    margin: 0;
                 }
                 html, body {
-                    width: auto;
-                    min-height: 190mm;
+                    width: 80mm;
+                    min-height: 0;
                     margin: 0;
                     padding: 0;
                     background: #fff !important;
                     color: #000 !important;
                     font-family: Arial, Helvetica, sans-serif;
-                    font-size: 11pt;
+                    font-size: 9pt;
                     font-weight: 600;
-                    line-height: 1.35;
+                    line-height: 1.25;
                     -webkit-print-color-adjust: exact;
                     print-color-adjust: exact;
                 }
                 .receipt {
-                    width: 100% !important;
+                    width: 72mm !important;
                     max-width: none !important;
-                    min-height: 190mm;
-                    margin: 0 !important;
-                    padding: 0 !important;
+                    min-height: 0 !important;
+                    margin: 0 auto !important;
+                    padding: 3mm 0 !important;
                     color: #000 !important;
                     background: #fff !important;
                     box-shadow: none !important;
@@ -3248,80 +3262,103 @@ function printHTML(content, title) {
                 }
                 .receipt-business h2 {
                     color: #000 !important;
-                    font-size: 18px;
+                    font-size: 14px;
                     font-weight: 800;
                     margin: 0 0 3px;
                 }
                 .receipt-business p {
                     color: #000 !important;
-                    font-size: 11px;
+                    font-size: 9px;
                     font-weight: 600;
                     margin: 2px 0;
                 }
                 .receipt-logo {
                     display: block;
-                    width: 26mm;
-                    height: 26mm;
+                    width: 16mm;
+                    height: 16mm;
                     max-width: none;
                     max-height: none;
                     object-fit: contain;
-                    margin: 0 auto 5px;
+                    margin: 0 auto 2mm;
                 }
                 .receipt-info {
-                    display: grid !important;
-                    grid-template-columns: 1fr 1fr;
-                    gap: 3mm 6mm;
-                    margin: 0 0 8mm;
+                    display: flex !important;
+                    flex-direction: column;
+                    gap: 1mm;
+                    margin: 0 0 3mm;
                 }
                 .receipt-info div {
-                    font-size: 10pt;
+                    display: flex;
+                    gap: 1mm;
+                    font-size: 8pt;
                     font-weight: 600;
-                    margin: 1mm 0;
+                    margin: 0;
                     overflow-wrap: anywhere;
                 }
-                .receipt-info strong { color: #000 !important; }
+                .receipt-info strong {
+                    flex: 0 0 auto;
+                    color: #000 !important;
+                }
                 table, .receipt-table {
                     width: 100% !important;
                     min-width: 0 !important;
                     border-collapse: collapse;
-                    margin: 5mm 0 8mm;
-                    table-layout: auto;
+                    margin: 2mm 0 3mm;
+                    table-layout: fixed;
                 }
                 th, td, .receipt-table th, .receipt-table td {
                     color: #000 !important;
                     background: #fff !important;
                     border-bottom: 1px solid #555;
-                    padding: 2.5mm 2mm !important;
+                    padding: 1.2mm 0.7mm !important;
                     text-align: left;
                     vertical-align: top;
-                    font-size: 9.5pt !important;
+                    font-size: 7pt !important;
                     font-weight: 600 !important;
                     overflow-wrap: anywhere;
                 }
-                th { font-weight: 800 !important; border-bottom: 1.5px solid #000; }
+                .receipt-table th:first-child,
+                .receipt-table td:first-child { width: 46%; }
+                .receipt-table th:nth-child(2),
+                .receipt-table td:nth-child(2) { width: 12%; }
+                .receipt-table th:nth-child(3),
+                .receipt-table td:nth-child(3) { width: 20%; }
+                .receipt-table th:nth-child(4),
+                .receipt-table td:nth-child(4) { width: 22%; }
+                .receipt-table img {
+                    width: 7mm !important;
+                    height: 7mm !important;
+                    margin-right: 1mm !important;
+                }
+                th {
+                    font-weight: 800 !important;
+                    border-bottom: 1.5px solid #000;
+                }
+                thead { display: table-header-group; }
+                tr { break-inside: avoid; page-break-inside: avoid; }
                 .receipt-total {
-                    width: 75% !important;
-                    margin: 5mm 0 0 auto !important;
+                    width: 100% !important;
+                    margin: 3mm 0 0 !important;
                     border-top: 1.5px solid #000;
                 }
                 .receipt-total div {
                     display: flex;
                     justify-content: space-between;
                     gap: 3mm;
-                    padding: 2mm 0;
+                    padding: 1mm 0;
                     color: #000 !important;
-                    font-size: 10pt !important;
+                    font-size: 8pt !important;
                     font-weight: 700;
                 }
                 .receipt-total .grand {
                     border-top: 1px solid #000;
-                    font-size: 12pt !important;
+                    font-size: 9.5pt !important;
                     font-weight: 800 !important;
                 }
                 .receipt-note, .receipt-note *, .receipt p, .receipt span {
                     color: #000 !important;
                 }
-                img { max-width: 55mm; max-height: 55mm; object-fit: contain; }
+                img { max-width: 16mm; max-height: 16mm; object-fit: contain; }
                 button, .receipt-buttons, .no-print { display: none !important; }
                 * { text-shadow: none !important; }
             </style>

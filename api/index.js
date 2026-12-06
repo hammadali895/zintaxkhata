@@ -117,6 +117,9 @@ function validateSettingsRecords(records) {
         typeof settings.businessName !== "string" ||
         !settings.businessName.trim() || settings.businessName.trim().length > 80 ||
         typeof settings.ownerName !== "string" || settings.ownerName.length > 80 ||
+        (settings.businessPhone !== undefined &&
+            (typeof settings.businessPhone !== "string" ||
+                settings.businessPhone.length > 32)) ||
         typeof settings.logoDataUrl !== "string" ||
         settings.logoDataUrl.length > 450000 ||
         (settings.logoDataUrl &&
